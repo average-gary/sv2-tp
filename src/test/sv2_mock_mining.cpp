@@ -69,11 +69,17 @@ std::vector<CAmount> MockBlockTemplate::getTxFees()
 std::vector<int64_t> MockBlockTemplate::getTxSigops() { return {}; }
 node::CoinbaseTx MockBlockTemplate::getCoinbaseTx() { return ExtractCoinbaseTx(block.vtx[0]); }
 std::vector<uint256> MockBlockTemplate::getCoinbaseMerklePath() { return {}; }
-bool MockBlockTemplate::submitSolution(uint32_t, uint32_t, uint32_t, CTransactionRef coinbase, std::string& reason, std::string& debug)
+bool MockBlockTemplate::submitSolution(uint32_t version, uint32_t timestamp, uint32_t nonce, CTransactionRef coinbase, std::string& reason, std::string& debug)
 {
-    ++state->submit_solution_calls;
-    // Like Bitcoin Core, retain the submitted coinbase even if the block is rejected.
+    // Like Bitcoin Core, retain the submitted header fields and coinbase even
+    // if the block is rejected.
+    block.nVersion = version;
+    block.nTime = timestamp;
+    block.nNonce = nonce;
     if (coinbase) block.vtx[0] = coinbase;
+    // Signal completion only after the block is fully stored, so a test that
+    // waits for the counter can safely read the block.
+    ++state->submit_solution_calls;
     if (state->reject_solution) {
         reason = "duplicate";
         debug = "block already known";
